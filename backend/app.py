@@ -3842,6 +3842,9 @@ def generate_builtin_logo(logo_id: str = "copyright", custom_text: str = "") -> 
         for font_path in [
             r"C:\Windows\Fonts\msjhbd.ttc",
             r"C:\Windows\Fonts\msjh.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+            os.path.join(os.environ.get("TMPDIR", os.environ.get("TEMP", "/tmp")), "pixelword_notosanstc_bold.otf"),
             r"C:\Windows\Fonts\arialbd.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         ]:
@@ -4315,23 +4318,68 @@ Supports:
 """
 
 
+_CJK_FONT_CACHE_PATH = os.path.join(tempfile.gettempdir(), "pixelword_notosanstc_bold.otf")
+_CJK_FONT_URLS = (
+    "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/TC/NotoSansTC-Bold.otf",
+    "https://github.com/google/fonts/raw/main/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf",
+)
+_CJK_DOWNLOAD_TRIED = False
+
+
+def _ensure_cloud_cjk_font() -> str | None:
+    """On Linux containers (e.g. Render) lacking system CJK fonts, fetch Noto Sans TC once into temp dir."""
+    global _CJK_DOWNLOAD_TRIED
+    if os.path.exists(_CJK_FONT_CACHE_PATH) and os.path.getsize(_CJK_FONT_CACHE_PATH) > 100_000:
+        return _CJK_FONT_CACHE_PATH
+    if _CJK_DOWNLOAD_TRIED:
+        return None
+    _CJK_DOWNLOAD_TRIED = True
+    for url in _CJK_FONT_URLS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "PixelWord/3.4"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = resp.read()
+            if len(data) > 100_000:
+                with open(_CJK_FONT_CACHE_PATH, "wb") as f:
+                    f.write(data)
+                return _CJK_FONT_CACHE_PATH
+        except Exception:
+            continue
+    return None
+
 
 def _load_cjk_font(font_size: int) -> ImageFont.FreeTypeFont:
     font_size = max(10, int(font_size))
-    for path in (
+    cjk_candidates = [
         r"C:\Windows\Fonts\msjhbd.ttc",
         r"C:\Windows\Fonts\msjh.ttc",
         r"C:\Windows\Fonts\mingliub.ttc",
-        r"C:\Windows\Fonts\arialbd.ttf",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
+        _CJK_FONT_CACHE_PATH,
+    ]
+    for path in cjk_candidates:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, font_size)
+            except Exception:
+                continue
+
+    # No local CJK font found (typical on Render Linux) -> download Noto Sans TC Bold once
+    cloud_font = _ensure_cloud_cjk_font()
+    if cloud_font:
         try:
-            return ImageFont.truetype(path, font_size)
+            return ImageFont.truetype(cloud_font, font_size)
         except Exception:
-            continue
+            pass
+
+    for fallback in (r"C:\Windows\Fonts\arialbd.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        if os.path.exists(fallback):
+            try:
+                return ImageFont.truetype(fallback, font_size)
+            except Exception:
+                continue
     return ImageFont.load_default()
 
 

@@ -1413,10 +1413,14 @@ input[type="color"] {
   border-radius: var(--radius-sm);
   padding: 10px;
   text-align: center;
+  min-width: 0;
+  overflow: hidden;
 }
 .wm-mini-card img {
-  width: 116px;
-  height: 116px;
+  width: 100%;
+  max-width: 116px;
+  aspect-ratio: 1;
+  height: auto;
   object-fit: contain;
   image-rendering: pixelated;
   background: #0f172a;
@@ -2327,8 +2331,8 @@ input[type="color"] {
 
         <!-- 紙張 C：互動繪圖畫布 (全新！) -->
         <article class="doc-sheet" id="sheetDraw" style="display: none;">
-          <div class="sheet-header" style="flex-wrap: nowrap;">
-            <div style="flex: 1; min-width: 0;">
+          <div class="sheet-header">
+            <div style="flex: 1; min-width: 220px;">
               <div class="sheet-title">互動繪圖與影像標註畫布</div>
               <div class="sheet-subtitle" id="drawToolHint">在影像上直接拖曳即可繪製；點擊「套用並設為新工作影像」即可同步至其他分頁。</div>
             </div>
@@ -2401,17 +2405,17 @@ input[type="color"] {
               <div class="stage-grid-3">
                 <div class="wm-mini-card">
                   <div style="font-weight:700; font-size:12px;">1. 原始防偽印記</div>
-                  <img id="wmOrigLogoImg" alt="原始防偽印記" style="opacity:0.25;" />
+                  <img id="wmOrigLogoImg" alt="原始防偽印記" style="display:none;" />
                   <div style="font-size:11px; color:var(--text-muted);">128×128 印記</div>
                 </div>
                 <div class="wm-mini-card">
                   <div style="font-weight:700; font-size:12px;">2. 金鑰打散加密</div>
-                  <img id="wmPermutedLogoImg" alt="加密印記" style="opacity:0.25;" />
+                  <img id="wmPermutedLogoImg" alt="加密印記" style="display:none;" />
                   <div style="font-size:11px; color:var(--text-muted);" id="wmPermSub">金鑰保護分散</div>
                 </div>
                 <div class="wm-mini-card">
                   <div style="font-weight:700; font-size:12px;">3. 無原圖還原結果</div>
-                  <img id="wmExtractedImg" alt="還原印記" style="opacity:0.25;" />
+                  <img id="wmExtractedImg" alt="還原印記" style="display:none;" />
                   <div style="font-size:11px; color:var(--text-muted);" id="wmExtSub">免原圖即可驗證</div>
                 </div>
               </div>
@@ -2426,12 +2430,12 @@ input[type="color"] {
                 <div class="stage-grid-2" style="gap: 8px;">
                   <div class="wm-mini-card">
                     <div style="font-weight:700; font-size:11.5px;">壓縮後成品</div>
-                    <img id="wmAttackedImg" alt="JPEG 壓縮後成品" style="image-rendering:auto; opacity:0.25;" />
+                    <img id="wmAttackedImg" alt="JPEG 壓縮後成品" style="image-rendering:auto; display:none;" />
                     <div style="font-size:11px; color:var(--text-muted);" id="wmAttackPsnrText">拖曳品質或點「壓縮抗性測試」</div>
                   </div>
                   <div class="wm-mini-card">
                     <div style="font-weight:700; font-size:11.5px;">壓縮後還原印記</div>
-                    <img id="wmAttackExtractedImg" alt="壓縮後還原印記" style="opacity:0.25;" />
+                    <img id="wmAttackExtractedImg" alt="壓縮後還原印記" style="display:none;" />
                     <div style="font-size:11px; color:var(--text-muted);" id="wmAttackNcText">相似度: -</div>
                   </div>
                 </div>
@@ -2442,12 +2446,12 @@ input[type="color"] {
                 <div class="stage-grid-2" style="gap: 8px;">
                   <div class="wm-mini-card">
                     <div style="font-weight:700; font-size:11.5px;">未輸入金鑰原始資料</div>
-                    <img id="wmExtPermutedImg" alt="未解碼雜訊" style="opacity:0.25;" />
+                    <img id="wmExtPermutedImg" alt="未解碼雜訊" style="display:none;" />
                     <div style="font-size:11px; color:var(--text-muted);">呈現雜訊無法辨識</div>
                   </div>
                   <div class="wm-mini-card">
                     <div style="font-weight:700; font-size:11.5px;">金鑰解碼結果</div>
-                    <img id="wmExtResultImg" alt="金鑰解碼結果" style="opacity:0.25;" />
+                    <img id="wmExtResultImg" alt="金鑰解碼結果" style="display:none;" />
                     <div style="font-size:11px; color:var(--text-muted);" id="wmExtMetrics">等待驗證</div>
                   </div>
                 </div>
@@ -3736,6 +3740,10 @@ async function refreshExportPreview() {
   }
 
   const seq = nextSeq('export');
+  STATE.exportDataUrl = null;
+  previewImg.style.opacity = '0.35';
+  document.getElementById('exportPreviewDims').textContent = '更新預覽中...';
+  document.getElementById('exportPreviewSize').textContent = '計算中...';
   try {
     const res = await apiFetch('/api/export-preview', {
       method: 'POST',
@@ -3746,11 +3754,13 @@ async function refreshExportPreview() {
     STATE.exportDataUrl = res.data_url;
     STATE.exportExt = res.format;
     previewImg.src = res.data_url;
+    previewImg.style.opacity = '1';
     previewImg.style.display = 'block';
     emptyEl.style.display = 'none';
     document.getElementById('exportPreviewDims').textContent = `${res.width} × ${res.height} px`;
     document.getElementById('exportPreviewSize').textContent = `${formatFileSize(res.file_size_bytes)} (${res.format.toUpperCase()})`;
   } catch (err) {
+    previewImg.style.opacity = '1';
     emptyEl.textContent = `預覽產生失敗：${err.message}`;
     emptyEl.style.display = 'block';
     previewImg.style.display = 'none';
@@ -4049,6 +4059,22 @@ function onImageLoaded(data, toastMsg) {
   STATE.history = [];
   STATE.historyIndex = -1;
   clearDrawOverlayInternal();
+
+  // 載入新圖時清空舊匯出預覽與浮水印殘留預覽，確保切換圖檔後絕無舊圖殘留
+  STATE.exportDataUrl = null;
+  const expSrcSel = document.getElementById('exportSourceSelect');
+  if (expSrcSel) expSrcSel.value = 'current';
+  const expImg = document.getElementById('exportPreviewImg');
+  if (expImg) { expImg.removeAttribute('src'); expImg.style.display = 'none'; }
+  document.getElementById('exportPreviewDims').textContent = '-';
+  document.getElementById('exportPreviewSize').textContent = '-';
+  ['wmOrigLogoImg', 'wmPermutedLogoImg', 'wmExtractedImg', 'wmAttackedImg', 'wmAttackExtractedImg', 'wmExtPermutedImg', 'wmExtResultImg'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.removeAttribute('src'); el.style.display = 'none'; }
+  });
+  document.getElementById('wmAttackPsnrText').textContent = '拖曳品質或點「壓縮抗性測試」';
+  document.getElementById('wmAttackNcText').textContent = '相似度: -';
+  document.getElementById('wmExtMetrics').textContent = '等待驗證';
 
   // 載入新圖時不強制開啟浮水印或人臉模式
   document.getElementById('chkEnableVisible').checked = false;
@@ -5984,7 +6010,7 @@ async function executeApplyWatermark() {
       metricPill.textContent = `PSNR ${inv.psnr} dB · 還原 NC ${inv.nc.toFixed(4)}`;
 
       [['wmOrigLogoImg', inv.watermark_base64], ['wmPermutedLogoImg', inv.permuted_watermark_base64], ['wmExtractedImg', inv.extracted_base64]]
-        .forEach(([id, src]) => { const el = document.getElementById(id); el.src = src; el.style.opacity = '1'; });
+        .forEach(([id, src]) => { const el = document.getElementById(id); el.src = src; el.style.display = 'block'; el.style.opacity = '1'; });
     } else {
       STATE.hasInvisibleEmbed = false;
       metricPill.style.display = 'inline-flex';
@@ -6026,8 +6052,8 @@ async function executeJpegAttack() {
       body: JSON.stringify({ mode: 'single', jpeg_quality: q }),
     });
     if (!isLatestSeq('attack', seq)) return;
-    const attImg = document.getElementById('wmAttackedImg'); attImg.src = res.attacked_image_base64; attImg.style.opacity = '1';
-    const extImg = document.getElementById('wmAttackExtractedImg'); extImg.src = res.extracted_base64; extImg.style.opacity = '1';
+    const attImg = document.getElementById('wmAttackedImg'); attImg.src = res.attacked_image_base64; attImg.style.display = 'block'; attImg.style.opacity = '1';
+    const extImg = document.getElementById('wmAttackExtractedImg'); extImg.src = res.extracted_base64; extImg.style.display = 'block'; extImg.style.opacity = '1';
     document.getElementById('wmAttackPsnrText').textContent = `Q=${res.jpeg_quality} · PSNR ${res.psnr} dB · ${formatFileSize(res.compressed_size_bytes)}`;
     document.getElementById('wmAttackNcText').textContent = `NC: ${res.nc.toFixed(4)} (${res.bit_accuracy}%)`;
     setLiveStatus(false, `JPEG Q=${q} 測試完成`);
@@ -6090,13 +6116,13 @@ async function executeBlindExtract(useWrongKey) {
     });
     showSheet('watermark');
     document.getElementById('wmInvisibleReportWrap').style.display = 'block';
-    const pImg = document.getElementById('wmExtPermutedImg'); pImg.src = res.permuted_extracted_base64; pImg.style.opacity = '1';
-    const rImg = document.getElementById('wmExtResultImg'); rImg.src = res.extracted_base64; rImg.style.opacity = '1';
+    const pImg = document.getElementById('wmExtPermutedImg'); pImg.src = res.permuted_extracted_base64; pImg.style.display = 'block'; pImg.style.opacity = '1';
+    const rImg = document.getElementById('wmExtResultImg'); rImg.src = res.extracted_base64; rImg.style.display = 'block'; rImg.style.opacity = '1';
 
     if (res.nc !== null) {
       document.getElementById('wmExtMetrics').textContent = `(k=${res.key_k}, r=${res.key_r}) · NC ${res.nc.toFixed(4)}`;
       if (useWrongKey || res.nc < 0.72) showInlineAlert('wmExtractInfo', `錯誤金鑰 (k=${res.key_k}, r=${res.key_r}) 解碼呈現雜訊（NC=${res.nc.toFixed(4)}），保護有效！`);
-      else showInlineAlert('wmExtractInfo', `金鑰驗證成功！完整還原隱藏印記（NC=${res.nc.toFixed(4)}）。`);
+      else showInlineAlert('wmExtractInfo', `金鑰驗證成功！完整還原防偽印記（NC=${res.nc.toFixed(4)}）。`);
     } else {
       document.getElementById('wmExtMetrics').textContent = `外部圖檔獨立解碼 (k=${res.key_k}, r=${res.key_r})`;
       showInlineAlert('wmExtractInfo', '已完成外部圖檔之免原圖獨立解碼。');
